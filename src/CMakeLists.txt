@@ -9,13 +9,14 @@ set(SRC
     constants.f90
     dense_matrix.f90
     sets.f90
-    lambdify.F90
+    lambda_double.f90
     symengine.f90
     )
+# The symengine_llvm module only exists if SymEngine was built with LLVM
+if (HAVE_SYMENGINE_LLVM)
+    list(APPEND SRC llvm_double.f90)
+endif()
 add_library(symengine_f90 ${SRC})
 target_link_libraries(symengine_f90 ${SYMENGINE_LIBRARIES})
-if (HAVE_SYMENGINE_LLVM)
-    target_compile_definitions(symengine_f90 PRIVATE HAVE_SYMENGINE_LLVM)
-endif()
 
 install(TARGETS symengine_f90 DESTINATION lib)

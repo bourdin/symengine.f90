@@ -27,41 +27,55 @@ default), by the libraries it was built with (e.g. `-lgmp`, `-lLLVM`, `-lflint`,
 On Linux (fpm passes `--link-flag` before the object files, so the GNU linker
 needs `--whole-archive` to keep SymEngine):
 
-    fpm test --flag "-DHAVE_SYMENGINE_LLVM" --link-flag "-L/some/path/lib \
+    fpm test --link-flag "-L/some/path/lib \
         -Wl,--whole-archive -lsymengine -Wl,--no-whole-archive \
         -L$(llvm-config --libdir) -lgmp -lLLVM -lstdc++"
 
 On macOS, with GMP and LLVM from Homebrew:
 
-    fpm test --flag "-DHAVE_SYMENGINE_LLVM" --link-flag "-L/some/path/lib \
+    fpm test --link-flag "-L/some/path/lib \
         -L$(brew --prefix)/lib -L$(brew --prefix llvm)/lib -lsymengine -lgmp -lLLVM -lc++"
 
-`-DHAVE_SYMENGINE_LLVM` enables the LLVM backend of `Lambdify` and should only
-be passed if SymEngine was built with `WITH_LLVM=ON`.
+If SymEngine was built without LLVM, leave out `-lLLVM` and its directory. The
+`symengine_llvm` module (see below) can then not be used.
 
-## Lambdify
+## Numerical functions
 
-`Lambdify` turns expressions into numerical functions, like `Lambdify` in
-symengine.py:
+`LambdaRealDoubleVisitor` turns expressions into a numerical function. Its
+procedures follow the C API of SymEngine:
 
 ```fortran
 use symengine
 type(Basic) :: x, y
-type(Lambdify) :: f
+type(LambdaRealDoubleVisitor) :: f
 real(c_double) :: out(1), inps(2, 100), outs(1, 100)
-procedure(lambdify_function), pointer :: fn
 
 x = Symbol('x')
 y = Symbol('y')
 call f%init([ptr(x), ptr(y)], [ptr(x**2 + y**2)])   ! or arrays of type(Basic)
-call f%eval([1.0d0, 2.0d0], out)                   ! one point
-call f%eval(inps, outs)                            ! inps(2, n) -> outs(1, n)
+call f%call(out, [1.0d0, 2.0d0])                    ! one point
+call f%call_batch(outs, inps)                       ! one point per column
 ```
 
-Optional arguments of `init`: `cse` (common subexpression elimination),
-`backend` (`'lambda'`, the default, or `'llvm'`) and `opt_level` (LLVM only).
-With `backend='llvm'`, `call f%get_function(fn)` returns the compiled function
-as a procedure pointer, called as `call fn(inps, outs)`. The LLVM backend
-requires SymEngine built with `WITH_LLVM=ON` (with fpm, see above). A
-`Lambdify` object cannot be copied, and with the `'lambda'` backend each thread
-needs its own object.
+`init` has an optional argument `cse` (common subexpression elimination). A
+visitor cannot be copied, and each thread needs its own.
+
+If SymEngine was built with LLVM (`WITH_LLVM=ON`), the module `symengine_llvm`
+provides `LLVMDoubleVisitor`, which compiles the expressions. It is used in the
+same way. `init` has an additional optional argument `opt_level` (3 by default),
+and `get_function` returns the compiled function, whose arguments are in the
+order `(inps, outs)`, as in C:
+
+```fortran
+use symengine
+use symengine_llvm
+type(LLVMDoubleVisitor) :: g
+procedure(llvm_double_function), pointer :: fn
+
+call g%init([ptr(x), ptr(y)], [ptr(x**2 + y**2)])
+call g%get_function(fn)
+call fn([1.0d0, 2.0d0], out)
+```
+
+Without LLVM, this module does not exist, and a program that uses it does not
+compile.

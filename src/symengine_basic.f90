@@ -133,6 +133,7 @@ end interface
 
 private
 public :: ptr, Basic, SetBasic, SymInteger, RealDouble, SymComplex, ComplexDouble
+public :: vecbasic_from_ptrs
 
 contains
 
@@ -1103,6 +1104,18 @@ function evalf(b, bits, r) result(res)
         exception = c_basic_evalf(res%ptr, b%ptr, 53_c_long, domain)
     end if
     call handle_exception(exception)
+end function
+
+! Returns a new CVecBasic, to be freed with c_vecbasic_free
+function vecbasic_from_ptrs(ptrs) result(vec)
+    type(c_ptr), dimension(:), intent(in) :: ptrs
+    type(c_ptr) :: vec
+    integer :: i
+
+    vec = c_vecbasic_new()
+    do i = 1, size(ptrs)
+        call handle_exception(c_vecbasic_push_back(vec, ptrs(i)))
+    end do
 end function
 
 end module
