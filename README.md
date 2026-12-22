@@ -79,3 +79,8 @@ call fn([1.0d0, 2.0d0], out)
 
 Without LLVM, this module does not exist, and a program that uses it does not
 compile.
+
+The `example` directory has a complete program for each visitor:
+`eval_xy_lambda.f90` evaluates an expression typed by the user, and
+`tabulate_llvm.f90` passes the compiled function to another subroutine. CMake
+builds them with the library, the second one only if SymEngine has LLVM.
